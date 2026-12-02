@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   Database,
   LoaderCircle,
   Pencil,
@@ -16,6 +17,7 @@ import type {
   AdminCell,
   AdminDatabaseTableName,
   AdminPageSize,
+  AdminRow,
   AdminRowsResult,
   AdminTable,
 } from "@/lib/api";
@@ -86,6 +88,10 @@ export function DatabaseManager() {
     id: string;
   } | null>(null);
   const [notice, setNotice] = useState("");
+  const [copyNotice, setCopyNotice] = useState<{
+    message: string;
+    error: boolean;
+  } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const toolbarFocus = useRef<HTMLButtonElement | null>(null);
   const metadataReady = metadata.version === metadataVersion;
@@ -128,6 +134,12 @@ export function DatabaseManager() {
           return timeB - timeA;
         })
       : (data?.items ?? []);
+
+  useEffect(() => {
+    if (!copyNotice) return;
+    const timer = setTimeout(() => setCopyNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [copyNotice]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -196,6 +208,17 @@ export function DatabaseManager() {
       if (opener.current?.isConnected) opener.current.focus();
       else toolbarFocus.current?.focus();
     });
+  }
+  async function copyRow(row: AdminRow, id: string) {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(row, null, 2));
+      setCopyNotice({ message: `רשומה ${id} הועתקה ללוח.`, error: false });
+    } catch {
+      setCopyNotice({
+        message: `לא ניתן להעתיק את רשומה ${id}. יש לבדוק את הרשאות הלוח ולנסות שוב.`,
+        error: true,
+      });
+    }
   }
 
   return (
@@ -396,6 +419,18 @@ export function DatabaseManager() {
       >
         {notice}
       </div>
+      {copyNotice && (
+        <div
+          role={copyNotice.error ? "alert" : "status"}
+          className={`rounded-lg border p-3 text-sm ${
+            copyNotice.error
+              ? "border-destructive/25 bg-destructive/5 text-destructive"
+              : "border-emerald-500/30 bg-emerald-500/5"
+          }`}
+        >
+          {copyNotice.message}
+        </div>
+      )}
       {error !== null && error !== undefined && (
         <div
           role="alert"
@@ -487,14 +522,30 @@ export function DatabaseManager() {
                         }}
                       >
                         <td className="px-4 py-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            aria-label={`עריכת רשומה ${id}`}
-                          >
-                            <Pencil className="size-3.5" />
-                            עריכה
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label={`עריכת רשומה ${id}`}
+                            >
+                              <Pencil className="size-3.5" />
+                              עריכה
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label={`העתקת רשומה ${id}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void copyRow(row, id);
+                              }}
+                            >
+                              <Copy className="size-3.5" />
+                              העתקה
+                            </Button>
+                          </div>
                         </td>
                         {table.columns.map((column) => (
                           <td key={column.key} className="max-w-72 px-4 py-3">
