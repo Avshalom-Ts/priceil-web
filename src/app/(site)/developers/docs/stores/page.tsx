@@ -77,11 +77,13 @@ export default function StoresDocsPage() {
       "zipcode": "6100000",
       "bikoretNo": 100,
       "lastUpdateDate": "2026-03-20",
+      "updatedAt": "2026-12-02T17:00:00.000Z",
       "latitude": "32.0853000",
       "longitude": "34.7817600",
       "chain": {
         "chainId": "7290027600007",
-        "chainName": "שופרסל"
+        "chainName": "שופרסל",
+        "updatedAt": "2026-12-02T17:00:00.000Z"
       }
     }
   ],
@@ -111,11 +113,13 @@ export default function StoresDocsPage() {
               { field: "address", type: "מחרוזת", description: "כתובת הסניף." },
               { field: "city", type: "מחרוזת", description: "עיר הסניף." },
               { field: "zipcode", type: "מחרוזת", description: "מיקוד." },
-              { field: "lastUpdateDate", type: "מחרוזת (תאריך)", description: "תאריך עדכון אחרון של נתוני הסניף." },
+              { field: "lastUpdateDate", type: "מחרוזת (תאריך)", description: "תאריך עדכון אחרון של נתוני הסניף כפי שדווח על-ידי הרשת." },
+              { field: "updatedAt", type: "מחרוזת (תאריך)", description: "מועד הכתיבה האחרון של רשומת הסניף במסד הנתונים (ISO UTC)." },
               { field: "latitude", type: "מחרוזת (עשרוני)", description: "קו רוחב גאוגרפי." },
               { field: "longitude", type: "מחרוזת (עשרוני)", description: "קו אורך גאוגרפי." },
               { field: "chain.chainId", type: "מחרוזת", description: "מזהה רשת (מקונן)." },
               { field: "chain.chainName", type: "מחרוזת", description: "שם רשת (מקונן)." },
+              { field: "chain.updatedAt", type: "מחרוזת (תאריך)", description: "מועד הכתיבה האחרון של רשומת הרשת (מקונן, ISO UTC)." },
             ]}
           />
         </div>
@@ -185,11 +189,13 @@ export default function StoresDocsPage() {
   "zipcode": "6100000",
   "bikoretNo": 100,
   "lastUpdateDate": "2026-03-20",
+  "updatedAt": "2026-12-02T17:00:00.000Z",
   "latitude": "32.0853000",
   "longitude": "34.7817600",
   "chain": {
     "chainId": "7290058140886",
-    "chainName": "רמי לוי שיווק השקמה"
+    "chainName": "רמי לוי שיווק השקמה",
+    "updatedAt": "2026-12-02T17:00:00.000Z"
   }
 }`}</CodeBlock>
         </div>
@@ -235,7 +241,8 @@ export default function StoresDocsPage() {
           </li>
           <li>
             lastUpdateDate מעדכן לפי התאריך האחרון שבו הרשת דיווחה על עדכון
-            לסניף, לא תאריך עדכון מחירים.
+            לסניף, לא תאריך עדכון מחירים. updatedAt, לעומת זאת, הוא מועד
+            הכתיבה האחרון של הרשומה במסד הנתונים של ה-API (ISO UTC).
           </li>
         </ul>
       </section>

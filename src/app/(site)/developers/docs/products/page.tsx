@@ -16,6 +16,7 @@ const PRODUCT_FIELDS = [
   { field: "isWeighted", type: "בוליאני", description: "האם המוצר נמכר לפי משקל." },
   { field: "unitOfMeasure", type: "מחרוזת", description: "יחידת מידה." },
   { field: "qtyInPackage", type: "מספר", description: "יחידות באריזה." },
+  { field: "updatedAt", type: "מחרוזת (תאריך)", description: "מועד הכתיבה האחרון של הרשומה במסד הנתונים (ISO UTC). שונה מ-timestamp של המעטפת ומתאריכי המקור המיובאים." },
 ];
 
 export default function ProductsDocsPage() {
@@ -80,7 +81,8 @@ export default function ProductsDocsPage() {
     "manufacturerName": "תנובה",
     "quantity": "1.000",
     "isWeighted": false,
-    "unitOfMeasure": "100 מל"
+    "unitOfMeasure": "100 מל",
+    "updatedAt": "2026-12-02T17:00:00.000Z"
   },
   "allOthers": [
     { "itemCode": "7290000054321", "itemName": "חלב תנובה 3% 500ml", "..." : "..." }
@@ -168,6 +170,10 @@ export default function ProductsDocsPage() {
   "page": 1,
   "limit": 5
 }`}</CodeBlock>
+          <p className="text-xs text-muted-foreground">
+            תוצאות חיפוש בתוך סניף הן הקרנה (projection) ואינן כוללות את השדה
+            updatedAt — הוא זמין רק בתשובות ישות מלאות כמו /products.
+          </p>
         </div>
 
 
@@ -223,7 +229,8 @@ export default function ProductsDocsPage() {
   "quantity": "1.000",
   "isWeighted": false,
   "unitOfMeasure": "100 מל",
-  "qtyInPackage": 1
+  "qtyInPackage": 1,
+  "updatedAt": "2026-12-02T17:00:00.000Z"
 }`}</CodeBlock>
         </div>
 
@@ -269,7 +276,7 @@ export default function ProductsDocsPage() {
         <div className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">דוגמת תשובה (data)</h2>
           <CodeBlock>{`{
-  "product": { "itemCode": "7290000051352", "itemName": "חלב תנובה 3% 1L", "..." : "..." },
+  "product": { "itemCode": "7290000051352", "itemName": "חלב תנובה 3% 1L", "updatedAt": "2026-12-02T17:00:00.000Z", "..." : "..." },
   "prices": [
     {
       "price": "5.90",
@@ -289,7 +296,8 @@ export default function ProductsDocsPage() {
   ]
 }`}</CodeBlock>
           <p className="text-xs text-muted-foreground">
-            prices ממויין לפי price עולה — הזול ביותר ראשון.
+            prices ממויין לפי price עולה — הזול ביותר ראשון. השדה updatedAt
+            מופיע על אובייקט product בלבד, לא על רשומות prices.
           </p>
         </div>
 

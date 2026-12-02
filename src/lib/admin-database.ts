@@ -66,6 +66,27 @@ export function displayCell(value: AdminCell | undefined): string {
   if (typeof value === "boolean") return value ? "כן" : "לא";
   return String(value);
 }
+export function displayTableCell(
+  value: AdminCell | undefined,
+  column: AdminColumn,
+): string {
+  if (
+    typeof value !== "string" ||
+    (column.type !== "date" && column.type !== "datetime")
+  )
+    return displayCell(value);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return displayCell(value);
+  return column.type === "date"
+    ? new Intl.DateTimeFormat("he-IL", {
+        dateStyle: "medium",
+        timeZone: "UTC",
+      }).format(date)
+    : new Intl.DateTimeFormat("he-IL", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(date);
+}
 export function createDraft(table: AdminTable, row: AdminRow): AdminDraft {
   return Object.fromEntries(
     table.columns

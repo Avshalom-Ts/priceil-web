@@ -22,6 +22,14 @@ All errors are shaped by the global `AllExceptionsFilter`:
 ```
 
 The `data` field for each route is described below.
+Admin route response examples are documented in
+[Admin API Routes](./admin-routes.md).
+
+Full product, group, store, and chain entities include a server-managed
+`updatedAt` ISO UTC timestamp. This is the row's database write time, not the
+envelope's response `timestamp` or an imported source date. See
+[Record update timestamps](./routes.md#record-update-timestamps) for the
+route-by-route coverage; explicit projections do not automatically include it.
 
 ---
 
@@ -101,7 +109,8 @@ Returns a 3-pass ranked search result (same structure as `GET /products/:storeId
     "quantity": "1.000",
     "isWeighted": false,
     "unitOfMeasure": "100 מ\"ל",
-    "qtyInPackage": 1
+    "qtyInPackage": 1,
+    "updatedAt": "2026-12-02T17:00:00.000Z"
   },
   "allOthers": [
     {
@@ -267,7 +276,8 @@ Returns a single product object.
   "quantity": "1.000",
   "isWeighted": false,
   "unitOfMeasure": "100 מ\"ל",
-  "qtyInPackage": 1
+  "qtyInPackage": 1,
+  "updatedAt": "2026-12-02T17:00:00.000Z"
 }
 ```
 
@@ -305,6 +315,7 @@ Returns a 3-pass ranked search result. When no query is provided, `bestMatch` is
     "id": 42,
     "name": "חלב תנובה 3% 1L",
     "normalizedName": "1l 3% חלב תנובה",
+    "updatedAt": "2026-12-02T17:00:00.000Z",
     "products": [
       {
         "itemCode": "7290000051352",
@@ -317,12 +328,13 @@ Returns a 3-pass ranked search result. When no query is provided, `bestMatch` is
         "quantity": "1.000",
         "isWeighted": false,
         "unitOfMeasure": "100 מ\"ל",
-        "qtyInPackage": 1
+        "qtyInPackage": 1,
+        "updatedAt": "2026-12-02T17:00:00.000Z"
       }
     ]
   },
   "allOthers": [
-    { "id": 43, "name": "חלב תנובה 3% 500ml", "normalizedName": "...", "products": [] }
+    { "id": 43, "name": "חלב תנובה 3% 500ml", "normalizedName": "...", "updatedAt": "2026-12-02T17:00:00.000Z", "products": [] }
   ],
   "total": 1,
   "page": 1,
@@ -347,9 +359,10 @@ Returns a 3-pass ranked search result. When no query is provided, `bestMatch` is
   "id": 42,
   "name": "חלב תנובה 3% 1L",
   "normalizedName": "1l 3% חלב תנובה",
+  "updatedAt": "2026-12-02T17:00:00.000Z",
   "products": [
-    { "itemCode": "7290000051352", "itemName": "חלב תנובה 3% 1L" },
-    { "itemCode": "7290000042015", "itemName": "חלב 3% תנובה 1ל" }
+    { "itemCode": "7290000051352", "itemName": "חלב תנובה 3% 1L", "updatedAt": "2026-12-02T17:00:00.000Z" },
+    { "itemCode": "7290000042015", "itemName": "חלב 3% תנובה 1ל", "updatedAt": "2026-12-02T17:00:00.000Z" }
   ]
 }
 ```
@@ -409,7 +422,8 @@ Returns `404` if the group does not exist, the store does not exist, or the stor
     "quantity": "1.000",
     "isWeighted": false,
     "unitOfMeasure": "100 מ\"ל",
-    "qtyInPackage": 1
+    "qtyInPackage": 1,
+    "updatedAt": "2026-12-02T17:00:00.000Z"
   },
   "prices": [
     {
@@ -469,11 +483,13 @@ Returns `404` if the barcode does not exist.
       "zipcode": "6100000",
       "bikoretNo": 100,
       "lastUpdateDate": "2026-03-20",
+      "updatedAt": "2026-12-02T17:00:00.000Z",
       "latitude": "32.0853000",
       "longitude": "34.7817600",
       "chain": {
         "chainId": "7290058140886",
-        "chainName": "רמי לוי שיווק השקמה"
+        "chainName": "רמי לוי שיווק השקמה",
+        "updatedAt": "2026-12-02T17:00:00.000Z"
       }
     }
   ],
@@ -503,11 +519,13 @@ Returns an array of chain objects, each with a computed `storeCount`.
   {
     "chainId": "7290027600007",
     "chainName": "שופרסל",
+    "updatedAt": "2026-12-02T17:00:00.000Z",
     "storeCount": 280
   },
   {
     "chainId": "7290058140886",
     "chainName": "רמי לוי שיווק השקמה",
+    "updatedAt": "2026-12-02T17:00:00.000Z",
     "storeCount": 60
   }
 ]
@@ -517,6 +535,7 @@ Returns an array of chain objects, each with a computed `storeCount`.
 |---|---|---|
 | `chainId` | `string` | Official chain identifier |
 | `chainName` | `string` | Human-readable chain name |
+| `updatedAt` | `string` | ISO UTC timestamp of the chain row's last app write |
 | `storeCount` | `number` | Number of stores belonging to this chain |
 
 ---
@@ -539,11 +558,13 @@ Returns a single store object with nested chain.
   "zipcode": "6100000",
   "bikoretNo": 100,
   "lastUpdateDate": "2026-03-20",
+  "updatedAt": "2026-12-02T17:00:00.000Z",
   "latitude": "32.0853000",
   "longitude": "34.7817600",
   "chain": {
     "chainId": "7290058140886",
-    "chainName": "רמי לוי שיווק השקמה"
+    "chainName": "רמי לוי שיווק השקמה",
+    "updatedAt": "2026-12-02T17:00:00.000Z"
   }
 }
 ```

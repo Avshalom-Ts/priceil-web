@@ -10,6 +10,9 @@ All responses are wrapped in a standard envelope:
 }
 ```
 
+Admin endpoints require a verified Supabase admin session and are documented
+separately in [Admin API Routes](./admin-routes.md).
+
 On error:
 
 ```json
@@ -22,6 +25,28 @@ On error:
 ```
 
 ---
+
+## Record update timestamps
+
+Full entity responses include `updatedAt`, an ISO UTC timestamp indicating when
+the app last wrote that row. This differs from the response envelope's
+`timestamp` and the imported source fields `lastUpdateDate` / `priceUpdateDate`.
+
+| Route | Where `updatedAt` appears |
+|---|---|
+| `GET /products` | Each product in `bestMatch` and `allOthers` |
+| `GET /products/:barcode` | On the product |
+| `GET /products/:barcode/prices` | On `product`, not on the projected `prices` entries |
+| `GET /products/groups` | On each group and each nested product |
+| `GET /products/groups/:id` | On the group and each nested product |
+| `GET /stores` | On each store and its nested `chain` |
+| `GET /stores/:id` | On the store and its nested `chain` |
+| `GET /stores/chains` | On each chain |
+
+Store-specific product search, price lookup, basket, and importer responses use
+explicit projections or summaries and do not gain `updatedAt` automatically.
+For timestamp semantics and schema setup, see
+[Catalog update timestamps](./admin-database.md#catalog-update-timestamps).
 
 ## General
 
@@ -215,7 +240,9 @@ GET /products/375/like?q=חלב תנובה 3%&page=1&limit=20
 
 `bestMatch` is the first Pass-1 result; if Pass 1 is empty, the first Pass-2 result; otherwise `null`. `allOthers` contains all remaining results, paginated. `total` is the full deduplicated count including `bestMatch`.
 
-Each item includes all product fields plus `groupId`, `price`, `priceUpdateDate`, and store details (same fields as `GET /products/search` plus the extended product fields).
+Each item includes the selected product fields plus `groupId`, `price`,
+`priceUpdateDate`, and store details. This projection does not include
+`updatedAt` or `normalizedName`.
 
 Returns `400` if `storeId` is not a valid number. Returns `404` if the store does not exist.
 
@@ -438,8 +465,8 @@ GET /stores/chains
 
 ```json
 [
-  { "chainId": "7290027600007", "chainName": "שופרסל", "storeCount": 280 },
-  { "chainId": "7290058140886", "chainName": "רמי לוי שיווק השקמה", "storeCount": 60 }
+  { "chainId": "7290027600007", "chainName": "שופרסל", "updatedAt": "2026-12-02T17:00:00.000Z", "storeCount": 280 },
+  { "chainId": "7290058140886", "chainName": "רמי לוי שיווק השקמה", "updatedAt": "2026-12-02T17:00:00.000Z", "storeCount": 60 }
 ]
 ```
 

@@ -1,17 +1,12 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import {
-  ShoppingCart,
-  BarChart2,
-  Search,
-  Zap,
-} from "lucide-react";
+import { ShoppingCart, BarChart2, Search, Zap } from "lucide-react";
 
 export default function Home() {
   return (
     <main className="flex flex-col">
       {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border bg-gradient-to-b from-muted/50 to-background px-4 py-12 sm:py-20 text-center">
+      <section className="relative overflow-hidden border-b border-border bg-linear-to-b from-muted/50 to-background px-4 py-12 sm:py-20 text-center">
         <div className="mx-auto max-w-3xl">
           <span className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
             <Zap className="size-3 text-primary" />
@@ -23,8 +18,16 @@ export default function Home() {
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
             אנחנו אוספים, מנתחים ומפרסמים את נתוני המחירים ממאות סניפים ברחבי
-            הארץ — בהתאם ל<a href="https://www.gov.il/he/pages/cpfta_prices_regulations" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">חוק שקיפות המחירים</a>. חפשו מוצרים, השוו מחירים בין
-            רשתות ומצאו את הסל בזול ביותר.
+            הארץ — בהתאם ל
+            <a
+              href="https://www.gov.il/he/pages/cpfta_prices_regulations"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-foreground transition-colors"
+            >
+              חוק שקיפות המחירים
+            </a>
+            . חפשו מוצרים, השוו מחירים בין רשתות ומצאו את הסל בזול ביותר.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button asChild size="lg" className="gap-2 px-6">
@@ -48,8 +51,8 @@ export default function Home() {
             <p className="text-sm leading-relaxed text-muted-foreground">
               מחירי הסופרמרקטים בישראל משתנים בין רשת לרשת, בין עיר לעיר ואפילו
               בין סניף לסניף. רוב הצרכנים לא יודעים שאותו מוצר יכול לעלות 30%
-              פחות בסניף הסמוך. אנחנו נותנים לכם את המידע הזה — מיד, בחינם,
-              ללא הרשמה.
+              פחות בסניף הסמוך. אנחנו נותנים לכם את המידע הזה — מיד, בחינם, ללא
+              הרשמה.
             </p>
           </div>
 
@@ -66,16 +69,16 @@ export default function Home() {
               <BarChart2 className="mb-4 size-8 text-primary" />
               <h3 className="mb-2 text-lg font-semibold">השוואת מחירים</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                ראו בבת אחת כמה עולה כל מוצר בשופרסל, רמי לוי, יינות ביתן
-                ועוד — בכל עיר ובכל סניף.
+                ראו בבת אחת כמה עולה כל מוצר בשופרסל, רמי לוי, יינות ביתן ועוד —
+                בכל עיר ובכל סניף.
               </p>
             </div>
             <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
               <ShoppingCart className="mb-4 size-8 text-primary" />
               <h3 className="mb-2 text-lg font-semibold">סל קניות חכם</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                הרכיבו סל מוצרים וגלו באיזה סניף הסל כולו יעלה הכי פחות —
-                חיסכון אמיתי על הקנייה השבועית.
+                הרכיבו סל מוצרים וגלו באיזה סניף הסל כולו יעלה הכי פחות — חיסכון
+                אמיתי על הקנייה השבועית.
               </p>
             </div>
           </div>
@@ -135,23 +138,32 @@ export default function Home() {
         <div className="mx-auto max-w-3xl">
           <div className="grid grid-cols-3 divide-x divide-x-reverse divide-border text-center">
             <div className="px-2 sm:px-6">
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">31</p>
-              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">רשתות סופרמרקט</p>
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">
+                31
+              </p>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                רשתות סופרמרקט
+              </p>
             </div>
             <div className="px-2 sm:px-6">
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">1,923</p>
-              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">סניפים ברחבי הארץ</p>
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">
+                1,923
+              </p>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                סניפים ברחבי הארץ
+              </p>
             </div>
             <div className="px-2 sm:px-6">
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">245,537</p>
-              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">מוצרים במאגר</p>
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-primary">
+                245,537
+              </p>
+              <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
+                מוצרים במאגר
+              </p>
             </div>
           </div>
         </div>
       </section>
-
-
     </main>
   );
 }
-

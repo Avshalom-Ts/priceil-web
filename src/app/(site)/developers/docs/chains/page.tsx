@@ -46,11 +46,13 @@ export default function ChainsPage() {
     {
         "chainId": "7290027600007",
         "chainName": "שופרסל",
+        "updatedAt": "2026-12-02T17:00:00.000Z",
         "storeCount": 280
     },
     {
         "chainId": "7290058140886",
         "chainName": "רמי לוי שיווק השקמה",
+        "updatedAt": "2026-12-02T17:00:00.000Z",
         "storeCount": 60
     }
 ]`}</CodeBlock>
@@ -84,6 +86,13 @@ export default function ChainsPage() {
                                 <td className="px-3 py-2 font-mono text-xs">מחרוזת</td>
                                 <td className="px-3 py-2 text-xs text-muted-foreground">
                                     שם רשת קריא למשתמש להצגה ב-UI.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td className="px-3 py-2 font-mono text-xs">updatedAt</td>
+                                <td className="px-3 py-2 font-mono text-xs">מחרוזת (תאריך)</td>
+                                <td className="px-3 py-2 text-xs text-muted-foreground">
+                                    מועד הכתיבה האחרון של רשומת הרשת במסד הנתונים (ISO UTC).
                                 </td>
                             </tr>
                             <tr>

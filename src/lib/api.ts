@@ -259,6 +259,11 @@ export function deleteAdminRow(
 export interface Product {
   itemCode: string;
   itemName: string;
+  /**
+   * Last app write time of the row (ISO UTC). Present on full entity
+   * responses; omitted in store-search projections like /products/:storeId/like.
+   */
+  updatedAt?: string;
 }
 
 export interface ProductPrice {
@@ -278,15 +283,21 @@ export interface Store {
   address: string;
   latitude?: number | null;
   longitude?: number | null;
+  /** Last app write time of the store row (ISO UTC). */
+  updatedAt: string;
   chain: {
     chainId: string;
     chainName: string;
+    /** Last app write time of the chain row (ISO UTC). */
+    updatedAt: string;
   };
 }
 
 export interface StoreChain {
   chainId: string;
   chainName: string;
+  /** Last app write time of the chain row (ISO UTC). */
+  updatedAt: string;
   storeCount: number;
 }
 

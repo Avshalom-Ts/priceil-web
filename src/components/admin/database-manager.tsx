@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AdminApiError, getAdminRows, getAdminTables } from "@/lib/api";
 import type {
+  AdminCell,
   AdminDatabaseTableName,
   AdminPageSize,
   AdminRowsResult,
@@ -21,7 +22,7 @@ import type {
 import {
   adminErrorMessage,
   columnLabel,
-  displayCell,
+  displayTableCell,
   tableLabels,
 } from "@/lib/admin-database";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,24 @@ type MetadataState = {
 };
 type RowsState = { key: string; data?: AdminRowsResult; error?: unknown };
 
+// Client-side sort options. The admin API/proxy accepts only q/page/limit, so
+// sorting is applied to the rows of the current page only, after they arrive
+// from the API and before they are displayed. To support more sort fields
+// later, add entries here (value = column key) and they will work as long as
+// the comparator below can order that column's values.
+const sortOptions = [
+  { value: "none", label: "ללא מיון" },
+  { value: "updatedAt", label: "עודכן לאחרונה" },
+] as const;
+type SortOption = (typeof sortOptions)[number]["value"];
+
+const cellTime = (value: AdminCell | undefined) =>
+  typeof value === "string"
+    ? Date.parse(value)
+    : typeof value === "number"
+      ? value
+      : NaN;
+
 export function DatabaseManager() {
   const [metadataVersion, setMetadataVersion] = useState(0);
   const [metadata, setMetadata] = useState<MetadataState>({ version: -1 });
@@ -60,6 +79,7 @@ export function DatabaseManager() {
     page: 1,
   });
   const [refresh, setRefresh] = useState(0);
+  const [sort, setSort] = useState<SortOption>("none");
   const [rows, setRows] = useState<RowsState>({ key: "" });
   const [selection, setSelection] = useState<{
     table: AdminTable;
@@ -91,6 +111,23 @@ export function DatabaseManager() {
         ? null
         : result?.error;
   const metaLoading = !metadataReady;
+  const sortColumn =
+    sort !== "none" && table?.columns.some((column) => column.key === sort)
+      ? sort
+      : null;
+  // Remember: sorting happens here, client-side, on the results returned from
+  // the API for the current page only (the admin proxy/backend has no sort
+  // parameter). Rows are sorted newest-first; rows without a valid value last.
+  const items =
+    data && sortColumn
+      ? [...data.items].sort((a, b) => {
+          const timeA = cellTime(a[sortColumn]);
+          const timeB = cellTime(b[sortColumn]);
+          if (Number.isNaN(timeA)) return Number.isNaN(timeB) ? 0 : 1;
+          if (Number.isNaN(timeB)) return -1;
+          return timeB - timeA;
+        })
+      : (data?.items ?? []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -166,7 +203,7 @@ export function DatabaseManager() {
       <header className="space-y-2">
         <div className="flex items-center gap-2">
           <Database className="size-6 text-primary" aria-hidden />
-          <h1 className="text-2xl font-bold">ניהול נתוני הקטלוג</h1>
+          <h1 className="text-2xl font-bold">ניהול הנתונים</h1>
         </div>
         <p className="text-sm text-muted-foreground">
           חיפוש, עריכה ומחיקה של רשומות בטבלאות הקיימות.
@@ -182,11 +219,11 @@ export function DatabaseManager() {
             page: 1,
           }));
         }}
-        className="grid items-start gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_8rem_auto]"
+        className="grid items-start gap-4 rounded-xl border bg-muted/20 p-4 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_8rem_9rem_auto]"
       >
         <div className="space-y-2">
           <label id="database-table-label" className="text-sm font-medium">
-            טבלה
+            בחירת טבלה
           </label>
           <Select
             dir="rtl"
@@ -219,18 +256,10 @@ export function DatabaseManager() {
               ))}
             </SelectContent>
           </Select>
-          {table && (
-            <p
-              dir="ltr"
-              className="text-start font-mono text-[11px] text-muted-foreground"
-            >
-              {table.table}
-            </p>
-          )}
         </div>
         <div className="space-y-2">
           <label htmlFor="database-search" className="text-sm font-medium">
-            חיפוש בטבלה
+            חיפוש חופשי בטבלה
           </label>
           <div className="relative">
             <Search
@@ -258,7 +287,7 @@ export function DatabaseManager() {
             className="text-xs leading-relaxed text-muted-foreground"
           >
             {table
-              ? `חיפוש לפי ${table.searchableFields
+              ? `החיפוש מתבצע לפי: ${table.searchableFields
                   .map((key) => {
                     const column = table.columns.find(
                       (column) => column.key === key,
@@ -297,6 +326,44 @@ export function DatabaseManager() {
               {[25, 50, 75, 100].map((limit) => (
                 <SelectItem key={limit} value={String(limit)}>
                   {limit}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <label id="database-sort-label" className="text-sm font-medium">
+            מיון התוצאות
+          </label>
+          <Select
+            dir="rtl"
+            value={sort}
+            onValueChange={(value) => {
+              if (sortOptions.some((option) => option.value === value))
+                setSort(value as SortOption);
+            }}
+            disabled={!table}
+          >
+            <SelectTrigger
+              aria-labelledby="database-sort-label"
+              className="h-9 w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sortOptions.map((option) => (
+                <SelectItem
+                  key={option.value}
+                  value={option.value}
+                  disabled={
+                    option.value !== "none" &&
+                    !!table &&
+                    !table.columns.some(
+                      (column) => column.key === option.value,
+                    )
+                  }
+                >
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -407,7 +474,7 @@ export function DatabaseManager() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((row) => {
+                  {items.map((row) => {
                     const id = String(row[table.primaryKey]);
                     return (
                       <tr
@@ -435,7 +502,7 @@ export function DatabaseManager() {
                               className={`max-h-28 overflow-auto whitespace-pre-wrap break-words ${row[column.key] === null || row[column.key] === "" ? "text-xs text-muted-foreground" : ""}`}
                             >
                               <bdi dir="auto">
-                                {displayCell(row[column.key])}
+                                {displayTableCell(row[column.key], column)}
                               </bdi>
                             </div>
                           </td>
@@ -443,7 +510,7 @@ export function DatabaseManager() {
                       </tr>
                     );
                   })}
-                  {!data.items.length && (
+                  {!items.length && (
                     <tr>
                       <td
                         colSpan={table.columns.length + 1}
