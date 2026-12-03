@@ -11,6 +11,8 @@ export type AdminDatabaseTableName = (typeof ADMIN_DATABASE_TABLES)[number];
 export type AdminCell = string | number | boolean | null;
 export type AdminRow = Record<string, AdminCell>;
 export type AdminPageSize = 25 | 50 | 75 | 100;
+/** The admin list API currently supports only this sort value (updated_at DESC). */
+export type AdminSort = "updatedAt";
 export interface AdminColumn {
   key: string;
   dbColumn: string;
@@ -174,7 +176,7 @@ export function getAdminTables(signal?: AbortSignal): Promise<AdminTable[]> {
 }
 export function getAdminRows(
   table: AdminDatabaseTableName,
-  query: { q: string; page: number; limit: AdminPageSize },
+  query: { q: string; page: number; limit: AdminPageSize; sort?: AdminSort },
   signal?: AbortSignal,
 ): Promise<AdminRowsResult> {
   const params = new URLSearchParams({
@@ -182,6 +184,7 @@ export function getAdminRows(
     page: String(query.page),
     limit: String(query.limit),
   });
+  if (query.sort) params.set("sort", query.sort);
   return adminFetch(
     `/${table}?${params}`,
     (value): value is AdminRowsResult =>

@@ -66,8 +66,10 @@ before displaying it.
 
 ## Editor behavior
 
-- Table selector, 300 ms debounced search (Enter searches immediately), and page
-  sizes of 25, 50, 75, and 100. Table/query/page-size changes reset pagination.
+- Table selector, 300 ms debounced search (Enter searches immediately), page
+  sizes of 25, 50, 75, and 100, and a sort selector (default order or most
+  recently updated first via the backend `sort=updatedAt` parameter).
+  Table/query/page-size/sort changes reset pagination.
 - Results show every scalar column from API metadata. Wide tables scroll; no
   relationship arrays are expanded. Row clicks and keyboard-accessible Edit
   buttons fetch fresh details before opening the modal.

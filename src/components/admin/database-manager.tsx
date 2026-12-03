@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { AdminApiError, getAdminRows, getAdminTables } from "@/lib/api";
 import type {
-  AdminCell,
   AdminDatabaseTableName,
   AdminPageSize,
   AdminRow,
@@ -44,6 +43,7 @@ interface View {
   q: string;
   limit: AdminPageSize;
   page: number;
+  sort: SortOption;
 }
 type MetadataState = {
   version: number;
@@ -52,23 +52,16 @@ type MetadataState = {
 };
 type RowsState = { key: string; data?: AdminRowsResult; error?: unknown };
 
-// Client-side sort options. The admin API/proxy accepts only q/page/limit, so
-// sorting is applied to the rows of the current page only, after they arrive
-// from the API and before they are displayed. To support more sort fields
-// later, add entries here (value = column key) and they will work as long as
-// the comparator below can order that column's values.
+// Sorting is performed server-side: every non-"none" value is sent to the API
+// as the `sort` query parameter, so it orders the entire table, not just the
+// current page. `updatedAt` is currently the only value the API supports
+// (updated_at DESC, then primary key). Add entries here once the backend
+// accepts more sort values.
 const sortOptions = [
   { value: "none", label: "ללא מיון" },
   { value: "updatedAt", label: "עודכן לאחרונה" },
 ] as const;
 type SortOption = (typeof sortOptions)[number]["value"];
-
-const cellTime = (value: AdminCell | undefined) =>
-  typeof value === "string"
-    ? Date.parse(value)
-    : typeof value === "number"
-      ? value
-      : NaN;
 
 export function DatabaseManager() {
   const [metadataVersion, setMetadataVersion] = useState(0);
@@ -79,9 +72,9 @@ export function DatabaseManager() {
     q: "",
     limit: 25,
     page: 1,
+    sort: "none",
   });
   const [refresh, setRefresh] = useState(0);
-  const [sort, setSort] = useState<SortOption>("none");
   const [rows, setRows] = useState<RowsState>({ key: "" });
   const [selection, setSelection] = useState<{
     table: AdminTable;
@@ -103,6 +96,7 @@ export function DatabaseManager() {
     view.q,
     view.page,
     view.limit,
+    view.sort,
     refresh,
     metadataVersion,
   ]);
@@ -117,23 +111,6 @@ export function DatabaseManager() {
         ? null
         : result?.error;
   const metaLoading = !metadataReady;
-  const sortColumn =
-    sort !== "none" && table?.columns.some((column) => column.key === sort)
-      ? sort
-      : null;
-  // Remember: sorting happens here, client-side, on the results returned from
-  // the API for the current page only (the admin proxy/backend has no sort
-  // parameter). Rows are sorted newest-first; rows without a valid value last.
-  const items =
-    data && sortColumn
-      ? [...data.items].sort((a, b) => {
-          const timeA = cellTime(a[sortColumn]);
-          const timeB = cellTime(b[sortColumn]);
-          if (Number.isNaN(timeA)) return Number.isNaN(timeB) ? 0 : 1;
-          if (Number.isNaN(timeB)) return -1;
-          return timeB - timeA;
-        })
-      : (data?.items ?? []);
 
   useEffect(() => {
     if (!copyNotice) return;
@@ -170,7 +147,12 @@ export function DatabaseManager() {
     const controller = new AbortController();
     getAdminRows(
       table.table,
-      { q: view.q, page: view.page, limit: view.limit },
+      {
+        q: view.q,
+        page: view.page,
+        limit: view.limit,
+        sort: view.sort === "none" ? undefined : view.sort,
+      },
       controller.signal,
     )
       .then((data) => {
@@ -196,7 +178,7 @@ export function DatabaseManager() {
         if (!controller.signal.aborted) setRows({ key, error });
       });
     return () => controller.abort();
-  }, [table, view.q, view.page, view.limit, key]);
+  }, [table, view.q, view.page, view.limit, view.sort, key]);
 
   function retry() {
     if (metadata.error || !tables.length)
@@ -360,10 +342,14 @@ export function DatabaseManager() {
           </label>
           <Select
             dir="rtl"
-            value={sort}
+            value={view.sort}
             onValueChange={(value) => {
               if (sortOptions.some((option) => option.value === value))
-                setSort(value as SortOption);
+                setView((previous) => ({
+                  ...previous,
+                  sort: value as SortOption,
+                  page: 1,
+                }));
             }}
             disabled={!table}
           >
@@ -375,17 +361,7 @@ export function DatabaseManager() {
             </SelectTrigger>
             <SelectContent>
               {sortOptions.map((option) => (
-                <SelectItem
-                  key={option.value}
-                  value={option.value}
-                  disabled={
-                    option.value !== "none" &&
-                    !!table &&
-                    !table.columns.some(
-                      (column) => column.key === option.value,
-                    )
-                  }
-                >
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>
               ))}
@@ -509,7 +485,7 @@ export function DatabaseManager() {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((row) => {
+                  {data.items.map((row) => {
                     const id = String(row[table.primaryKey]);
                     return (
                       <tr
@@ -561,7 +537,7 @@ export function DatabaseManager() {
                       </tr>
                     );
                   })}
-                  {!items.length && (
+                  {!data.items.length && (
                     <tr>
                       <td
                         colSpan={table.columns.length + 1}

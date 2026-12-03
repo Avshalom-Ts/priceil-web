@@ -114,11 +114,12 @@ export async function forwardAdminDatabase(
   } catch {
     return problem(503, "יש להגדיר כתובת ישירה לשרת ה-API בהגדרות השרת");
   }
-  for (const [key] of incoming.searchParams) {
+  for (const [key, value] of incoming.searchParams) {
     if (
       !list ||
-      !["q", "page", "limit"].includes(key) ||
-      incoming.searchParams.getAll(key).length !== 1
+      !["q", "page", "limit", "sort"].includes(key) ||
+      incoming.searchParams.getAll(key).length !== 1 ||
+      (key === "sort" && value !== "updatedAt")
     )
       return problem(400, "פרמטר חיפוש לא תקין");
   }

@@ -47,7 +47,7 @@ unauthorized attempts.
 |---|---|---|
 | `GET` | `/admin` | List protected admin routes |
 | `GET` | `/admin/database/tables` | List supported tables and field metadata |
-| `GET` | `/admin/database/:table?q=&page=1&limit=25` | Search and paginate records |
+| `GET` | `/admin/database/:table?q=&page=1&limit=25&sort=updatedAt` | Search, paginate, and optionally sort by most recently updated |
 | `GET` | `/admin/database/:table/:id` | Fetch a record, revision, and references |
 | `PATCH` | `/admin/database/:table/:id` | Update allowed fields using a revision |
 | `DELETE` | `/admin/database/:table/:id` | Delete an unreferenced record using a revision |
@@ -74,8 +74,8 @@ Returns the protected admin route listing.
         "desc": "List supported catalog tables and row field policies"
       },
       {
-        "route": "GET /admin/database/:table?q=&page=&limit=",
-        "desc": "Search and paginate catalog records"
+        "route": "GET /admin/database/:table?q=&page=&limit=&sort=",
+        "desc": "Search and paginate catalog records; sort=updatedAt lists most recently updated first"
       },
       {
         "route": "GET /admin/database/:table/:id",
@@ -142,7 +142,9 @@ column. Depending on the field, column metadata can also include `maxLength`,
 
 ## `GET /admin/database/:table`
 
-Returns a page of records ordered by primary key ascending.
+Returns a page of records ordered by primary key ascending by default.
+Set `sort=updatedAt` to place the most recently updated rows first; equal
+timestamps are ordered by primary key ascending for stable pagination.
 
 **Query parameters:**
 
@@ -151,14 +153,16 @@ Returns a page of records ordered by primary key ascending.
 | `q` | empty | Literal, case-insensitive substring search across the table's advertised text fields |
 | `page` | `1` | 1-based page number |
 | `limit` | `25` | Page size: `25`, `50`, `75`, or `100` |
+| `sort` | primary key ascending | Set to `updatedAt` for `updated_at DESC`, then primary key ascending |
 
-Only these query parameters are accepted. Search is limited to 200 characters.
+Only these query parameters are accepted; `updatedAt` is the only supported
+sort value. Search is limited to 200 characters.
 Numeric primary IDs (and `prices.storeId`) also support exact matches.
 
 **Example:**
 
 ```http
-GET /admin/database/prices?q=7290000123456&page=1&limit=25
+GET /admin/database/prices?q=7290000123456&page=1&limit=25&sort=updatedAt
 Authorization: Bearer <Supabase user access token>
 ```
 
