@@ -1,4 +1,4 @@
-# Instructions for the `priceil.dev` UI Agent
+# Instructions for the `priceil.dev` UI Agent FROM the agent in the API APP repo
 
 Implement the catalog improvements in the separate `priceil.dev` application.
 This app must use both the regular public API and the protected admin API.
