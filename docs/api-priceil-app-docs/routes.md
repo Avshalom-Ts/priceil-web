@@ -12,6 +12,8 @@ All responses are wrapped in a standard envelope:
 
 Admin endpoints require a verified Supabase admin session and are documented
 separately in [Admin API Routes](./admin-routes.md).
+Canonical product search, store price resolution, and canonical baskets are
+documented in [Canonical product catalog](./canonical-catalog.md).
 
 On error:
 
@@ -32,21 +34,40 @@ Full entity responses include `updatedAt`, an ISO UTC timestamp indicating when
 the app last wrote that row. This differs from the response envelope's
 `timestamp` and the imported source fields `lastUpdateDate` / `priceUpdateDate`.
 
-| Route | Where `updatedAt` appears |
-|---|---|
-| `GET /products` | Each product in `bestMatch` and `allOthers` |
-| `GET /products/:barcode` | On the product |
+| Route                           | Where `updatedAt` appears                           |
+| ------------------------------- | --------------------------------------------------- |
+| `GET /products`                 | Each product in `bestMatch` and `allOthers`         |
+| `GET /products/:barcode`        | On the product                                      |
 | `GET /products/:barcode/prices` | On `product`, not on the projected `prices` entries |
-| `GET /products/groups` | On each group and each nested product |
-| `GET /products/groups/:id` | On the group and each nested product |
-| `GET /stores` | On each store and its nested `chain` |
-| `GET /stores/:id` | On the store and its nested `chain` |
-| `GET /stores/chains` | On each chain |
+| `GET /products/groups`          | On each group and each nested product               |
+| `GET /products/groups/:id`      | On the group and each nested product                |
+| `GET /stores`                   | On each store and its nested `chain`                |
+| `GET /stores/:id`               | On the store and its nested `chain`                 |
+| `GET /stores/chains`            | On each chain                                       |
 
 Store-specific product search, price lookup, basket, and importer responses use
 explicit projections or summaries and do not gain `updatedAt` automatically.
 For timestamp semantics and schema setup, see
 [Catalog update timestamps](./admin-database.md#catalog-update-timestamps).
+
+## Localized names and product categories
+
+Name-bearing public routes accept an optional `lang=he|en|ru` query parameter;
+the default is Hebrew (`he`). This includes product and product-group search,
+details and price routes, store/chain lists and details, and both basket routes
+(as a query parameter on the POST URL). Each existing name field contains the
+requested curated translation when available, otherwise the imported source
+name. Uncurated source names are not translated automatically. Store subchain
+names follow the same fallback rule.
+
+Search checks each curated translation independently, regardless of the
+requested response language, and also checks the imported source name. It never
+combines words from different languages. Product-bearing responses retain their
+existing shape and add `categoryId` and `categoryLabel`; both are `null` when
+the product is uncategorized. Category labels use the selected language and the
+current translations stored in the admin-managed category table. Group
+objects do not have a category; nested or selected product objects carry their
+own category.
 
 ## General
 
@@ -60,24 +81,75 @@ Returns all available routes for the API.
 {
   "status": "ok",
   "routes": [
-    { "route": "GET /",                                    "desc": "Return available routes for the app" },
-    { "route": "GET /health",                              "desc": "Return app health and db connection" },
-    { "route": "GET /me",                                  "desc": "Return current API key plan, usage and remaining quota" },
-    { "route": "GET /products?q=&page=&limit=",            "desc": "Return paginated list of products with optional name search" },
-    { "route": "GET /products/search?q=&storeId=&page=&limit=", "desc": "Search products by name in a specific store and return their price" },
-    { "route": "GET /products/:storeId/like?q=&page=&limit=", "desc": "Ranked 3-pass search for products in a store" },
-    { "route": "GET /products/:barcode",                   "desc": "Return a single product by barcode" },
-    { "route": "GET /products/:barcode/prices",            "desc": "Return a product with its current prices across all stores" },
-    { "route": "GET /products/:barcode/prices/:storeId",   "desc": "Return the price of a product in a specific store" },
-    { "route": "GET /products/groups?q=&page=&limit=",     "desc": "Search product groups by name" },
-    { "route": "GET /products/groups/:id",                 "desc": "Return a product group with all its member barcodes" },
-    { "route": "GET /products/groups/:id/prices/:storeId", "desc": "Return the cheapest price for a product group at a specific store" },
-    { "route": "GET /stores/chains",                       "desc": "Return all supermarket chains with their store counts" },
-    { "route": "GET /stores?city=&chain=&page=&limit=",    "desc": "Return paginated list of stores with optional filters" },
-    { "route": "GET /stores/:id",                          "desc": "Return a single store by ID including chain information" },
-    { "route": "POST /basket/compare",                     "desc": "Compare total basket price across all stores" },
-    { "route": "POST /basket/total",                       "desc": "Get total basket cost at a single store with per-item breakdown" },
-    { "route": "POST /importer/run",                       "desc": "Trigger the data import pipeline" }
+    { "route": "GET /", "desc": "Return available routes for the app" },
+    {
+      "route": "GET /health",
+      "desc": "Return app health and db connection"
+    },
+    {
+      "route": "GET /me",
+      "desc": "Return current API key plan, usage and remaining quota"
+    },
+    {
+      "route": "GET /products?q=&page=&limit=&lang=",
+      "desc": "Return paginated localized products with optional name search"
+    },
+    {
+      "route": "GET /products/search?q=&storeId=&page=&limit=&lang=",
+      "desc": "Search localized product names in a store and return prices"
+    },
+    {
+      "route": "GET /products/:storeId/like?q=&page=&limit=&lang=",
+      "desc": "Ranked localized product search in a store"
+    },
+    {
+      "route": "GET /products/:barcode?lang=",
+      "desc": "Return a product by barcode with a localized name"
+    },
+    {
+      "route": "GET /products/:barcode/prices?lang=",
+      "desc": "Return a product and store prices with localized names"
+    },
+    {
+      "route": "GET /products/:barcode/prices/:storeId?lang=",
+      "desc": "Return a product price with localized store and chain names"
+    },
+    {
+      "route": "GET /products/groups?q=&page=&limit=&lang=",
+      "desc": "Search product groups and linked products by localized names"
+    },
+    {
+      "route": "GET /products/groups/:id?lang=",
+      "desc": "Return a product group and localized member barcodes"
+    },
+    {
+      "route": "GET /products/groups/:id/prices/:storeId?lang=",
+      "desc": "Return group price details with localized names"
+    },
+    {
+      "route": "GET /stores/chains?lang=",
+      "desc": "Return chains with localized names and store counts"
+    },
+    {
+      "route": "GET /stores?city=&chain=&page=&limit=&lang=",
+      "desc": "Return stores with localized store and chain names"
+    },
+    {
+      "route": "GET /stores/:id?lang=",
+      "desc": "Return a store by ID with localized chain information"
+    },
+    {
+      "route": "POST /basket/compare?lang=",
+      "desc": "Compare basket prices using localized store and chain names"
+    },
+    {
+      "route": "POST /basket/total?lang=",
+      "desc": "Get basket cost with localized product and store names"
+    },
+    {
+      "route": "POST /importer/run",
+      "desc": "Trigger the data import pipeline"
+    }
   ],
   "timestamp": "2026-03-18T12:00:00.000Z"
 }
@@ -131,13 +203,15 @@ Search and browse all products.
 
 **Query params:**
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `q` | string | — | Free-text search on product name (case-insensitive, partial match) |
-| `page` | number | `1` | Page number |
-| `limit` | number | `20` | Results per page |
+| Param   | Type   | Default | Description                                                        |
+| ------- | ------ | ------- | ------------------------------------------------------------------ |
+| `q`     | string | —       | Free-text search on product name (case-insensitive, partial match) |
+| `page`  | number | `1`     | Page number                                                        |
+| `limit` | number | `20`    | Results per page                                                   |
+| `lang`  | string | `he`    | Display language: `he`, `en`, or `ru`                              |
 
 **Example:**
+
 ```
 GET /products?q=חלב&page=1&limit=10
 ```
@@ -146,8 +220,18 @@ GET /products?q=חלב&page=1&limit=10
 
 ```json
 {
-  "bestMatch": { "itemCode": "7290000...", "itemName": "חלב תנובה 1L", "..." : "..." },
-  "allOthers": [ { "itemCode": "7290000...", "itemName": "חלב תנובה 3% 500ml", "...": "..." } ],
+  "bestMatch": {
+    "itemCode": "7290000...",
+    "itemName": "חלב תנובה 1L",
+    "...": "..."
+  },
+  "allOthers": [
+    {
+      "itemCode": "7290000...",
+      "itemName": "חלב תנובה 3% 500ml",
+      "...": "..."
+    }
+  ],
   "total": 342,
   "page": 1,
   "limit": 10
@@ -162,14 +246,16 @@ Search products by name within a specific store and return their price at that s
 
 **Query params:**
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `q` | string | — | Free-text search on product name (case-insensitive, all words must match) |
-| `storeId` | number | — | **(Required)** The store's internal `id` |
-| `page` | number | `1` | Page number |
-| `limit` | number | `20` | Results per page |
+| Param     | Type   | Default | Description                                                               |
+| --------- | ------ | ------- | ------------------------------------------------------------------------- |
+| `q`       | string | —       | Free-text search on product name (case-insensitive, all words must match) |
+| `storeId` | number | —       | **(Required)** The store's internal `id`                                  |
+| `page`    | number | `1`     | Page number                                                               |
+| `limit`   | number | `20`    | Results per page                                                          |
+| `lang`    | string | `he`    | Display language: `he`, `en`, or `ru`                                     |
 
 **Example:**
+
 ```
 GET /products/search?q=חלב&storeId=12&page=1&limit=10
 ```
@@ -209,13 +295,15 @@ Search products in a specific store using a **3-pass ranked search**. Results ar
 
 **Query params:**
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `q` | string | — | Free-text search term |
-| `page` | number | `1` | Page number (applied to `allOthers`) |
-| `limit` | number | `20` | Results per page (applied to `allOthers`) |
+| Param   | Type   | Default | Description                               |
+| ------- | ------ | ------- | ----------------------------------------- |
+| `q`     | string | —       | Free-text search term                     |
+| `page`  | number | `1`     | Page number (applied to `allOthers`)      |
+| `limit` | number | `20`    | Results per page (applied to `allOthers`) |
+| `lang`  | string | `he`    | Display language: `he`, `en`, or `ru`     |
 
 **Search passes (in order):**
+
 1. **Pass 1** — full phrase match: product name contains the entire query as a contiguous substring.
 2. **Pass 2** — all words match (AND): every word in the query appears somewhere in the name.
 3. **Pass 3** — any word matches (OR): at least one word in the query appears in the name.
@@ -223,11 +311,13 @@ Search products in a specific store using a **3-pass ranked search**. Results ar
 All three passes run independently. Results are merged `[...pass1, ...pass2, ...pass3]` and deduplicated by `itemCode` in memory (first-pass occurrence wins).
 
 **Example:**
+
 ```
 GET /products/375/like?q=חלב תנובה 3%&page=1&limit=20
 ```
 
 **Response:**
+
 ```json
 {
   "bestMatch": { "itemCode": "7290000051352", "itemName": "חלב תנובה 3% 1L", "price": "5.90", ... },
@@ -296,6 +386,7 @@ GET /products/7290000123456/prices
 Fetch the price of a single product in a specific store.
 
 **Path params:**
+
 - `barcode` — the product's `item_code`
 - `storeId` — the store's internal `id` (integer)
 
@@ -333,22 +424,25 @@ Search product groups by name.
 
 **Query params:**
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `q` | string | — | Free-text search on group name (all words must match) |
-| `page` | number | `1` | Page number |
-| `limit` | number | `20` | Results per page |
+| Param   | Type   | Default | Description                                           |
+| ------- | ------ | ------- | ----------------------------------------------------- |
+| `q`     | string | —       | Free-text search on group name (all words must match) |
+| `page`  | number | `1`     | Page number                                           |
+| `limit` | number | `20`    | Results per page                                      |
+| `lang`  | string | `he`    | Display language: `he`, `en`, or `ru`                 |
 
 **Example:**
+
 ```text
 GET /products/groups?q=חלב תנובה
 ```
 
 **Response:**
+
 ```json
 {
   "bestMatch": { "id": 42, "name": "חלב תנובה 3% 1L" },
-  "allOthers": [ { "id": 43, "name": "חלב תנובה 3% 500ml" } ],
+  "allOthers": [{ "id": 43, "name": "חלב תנובה 3% 500ml" }],
   "total": 1,
   "page": 1,
   "limit": 20
@@ -362,11 +456,13 @@ GET /products/groups?q=חלב תנובה
 Fetch a single product group with all its member barcodes.
 
 **Example:**
+
 ```text
 GET /products/groups/42
 ```
 
 **Response:**
+
 ```json
 {
   "id": 42,
@@ -388,15 +484,18 @@ Fetch the cheapest available price for any barcode in the group at a specific st
 This is the primary route for shopping list price lookups — the store may sell the product under a different barcode than other chains, and this route handles that transparently.
 
 **Path params:**
+
 - `id` — the product group's `id` (integer)
 - `storeId` — the store's internal `id` (integer)
 
 **Example:**
+
 ```text
 GET /products/groups/42/prices/12
 ```
 
 **Response:**
+
 ```json
 {
   "groupId": 42,
@@ -425,12 +524,13 @@ List all stores with optional filtering.
 
 **Query params:**
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `city` | string | — | Filter by city name (partial match) |
-| `chain` | string | — | Filter by chain name (partial match) |
-| `page` | number | `1` | Page number |
-| `limit` | number | `20` | Results per page |
+| Param   | Type   | Default | Description                           |
+| ------- | ------ | ------- | ------------------------------------- |
+| `city`  | string | —       | Filter by city name (partial match)   |
+| `chain` | string | —       | Filter by chain name (partial match)  |
+| `page`  | number | `1`     | Page number                           |
+| `limit` | number | `20`    | Results per page                      |
+| `lang`  | string | `he`    | Display language: `he`, `en`, or `ru` |
 
 **Example:**
 
@@ -465,8 +565,18 @@ GET /stores/chains
 
 ```json
 [
-  { "chainId": "7290027600007", "chainName": "שופרסל", "updatedAt": "2026-12-02T17:00:00.000Z", "storeCount": 280 },
-  { "chainId": "7290058140886", "chainName": "רמי לוי שיווק השקמה", "updatedAt": "2026-12-02T17:00:00.000Z", "storeCount": 60 }
+  {
+    "chainId": "7290027600007",
+    "chainName": "שופרסל",
+    "updatedAt": "2026-12-02T17:00:00.000Z",
+    "storeCount": 280
+  },
+  {
+    "chainId": "7290058140886",
+    "chainName": "רמי לוי שיווק השקמה",
+    "updatedAt": "2026-12-02T17:00:00.000Z",
+    "storeCount": 60
+  }
 ]
 ```
 
@@ -517,7 +627,7 @@ Stores are ranked by total cost ascending (cheapest first).
     "chain": "רמי לוי שיווק השקמה",
     "city": "תל אביב",
     "address": "רחוב הרצל 1",
-    "total": 84.20,
+    "total": 84.2,
     "found": 2,
     "missing": []
   },
@@ -527,7 +637,7 @@ Stores are ranked by total cost ascending (cheapest first).
     "chain": "שופרסל",
     "city": "רמת גן",
     "address": "ביאליק 5",
-    "total": 90.10,
+    "total": 90.1,
     "found": 1,
     "missing": ["7290009876543", "group:55"]
   }
@@ -552,11 +662,11 @@ Get the total cost of a shopping basket at a **single specific store**, includin
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `storeId` | number | Yes | The store's internal `id` |
-| `groupIds` | number[] | No | Group IDs from `GET /products/groups` |
-| `barcodes` | string[] | No | Explicit barcodes (can be combined with `groupIds`) |
+| Field      | Type     | Required | Description                                         |
+| ---------- | -------- | -------- | --------------------------------------------------- |
+| `storeId`  | number   | Yes      | The store's internal `id`                           |
+| `groupIds` | number[] | No       | Group IDs from `GET /products/groups`               |
+| `barcodes` | string[] | No       | Explicit barcodes (can be combined with `groupIds`) |
 
 **Response:**
 
@@ -567,24 +677,39 @@ Get the total cost of a shopping basket at a **single specific store**, includin
   "chain": "רמי לוי שיווק השקמה",
   "city": "תל אביב",
   "address": "רחוב הרצל 1",
-  "total": 32.80,
+  "total": 32.8,
   "found": 3,
   "missing": [],
   "items": [
-    { "name": "חלב תנובה 3% 1ל", "itemCode": "7290000051352", "price": 6.90,   "fallback": null },
-    { "name": "לחם אחיד פרוס",   "itemCode": "7290000012345", "price": 8.50,   "fallback": "name" },
-    { "name": "ביצים L תנובה",   "itemCode": "7290000099001", "price": 17.40,  "fallback": "chain" }
+    {
+      "name": "חלב תנובה 3% 1ל",
+      "itemCode": "7290000051352",
+      "price": 6.9,
+      "fallback": null
+    },
+    {
+      "name": "לחם אחיד פרוס",
+      "itemCode": "7290000012345",
+      "price": 8.5,
+      "fallback": "name"
+    },
+    {
+      "name": "ביצים L תנובה",
+      "itemCode": "7290000099001",
+      "price": 17.4,
+      "fallback": "chain"
+    }
   ]
 }
 ```
 
 Each item in `items` includes a `fallback` field:
 
-| Value | Meaning |
-|---|---|
-| `null` | Found directly by barcode at this store |
-| `"name"` | Not found by barcode — matched by product name at this store (different barcode variant) |
-| `"chain"` | Not found at this store at all — price estimated from another branch of the same chain |
+| Value     | Meaning                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------- |
+| `null`    | Found directly by barcode at this store                                                  |
+| `"name"`  | Not found by barcode — matched by product name at this store (different barcode variant) |
+| `"chain"` | Not found at this store at all — price estimated from another branch of the same chain   |
 
 Returns `404` if the store ID does not exist, or if any barcode/group ID is unknown.
 
@@ -621,9 +746,9 @@ If `dataDir` is omitted, the value of the `IMPORT_DATA_DIR` environment variable
 
 All endpoints are rate-limited.
 
-| Tier | Limit |
-|---|---|
-| Free (no API key) | 20 requests / 60 seconds |
+| Tier                      | Limit                     |
+| ------------------------- | ------------------------- |
+| Free (no API key)         | 20 requests / 60 seconds  |
 | Paid (`x-api-key` header) | 500 requests / 60 seconds |
 
 To use the paid tier, add the header:

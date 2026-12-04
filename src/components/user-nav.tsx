@@ -128,6 +128,22 @@ export function UserNav() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
+              <Link
+                href="/admin/catalog/categories"
+                className="w-full cursor-pointer"
+              >
+                שיוך מוצרים לקטגוריות
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                href="/admin/catalog/links"
+                className="w-full cursor-pointer"
+              >
+                קישור מוצרים מיובאים
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
               <Link href="/admin/api-keys" className="w-full cursor-pointer">
                 מפתחות API
               </Link>

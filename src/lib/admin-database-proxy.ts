@@ -117,9 +117,24 @@ export async function forwardAdminDatabase(
   for (const [key, value] of incoming.searchParams) {
     if (
       !list ||
-      !["q", "page", "limit", "sort"].includes(key) ||
+      ![
+        "q",
+        "page",
+        "limit",
+        "sort",
+        "canonicalCategoryId",
+        "unlinked",
+        "lang",
+      ].includes(key) ||
       incoming.searchParams.getAll(key).length !== 1 ||
-      (key === "sort" && value !== "updatedAt")
+      (key === "sort" && value !== "updatedAt") ||
+      (key === "canonicalCategoryId" &&
+        (segments[0] !== "products" ||
+          !(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) ||
+            value === "uncategorized"))) ||
+      (key === "unlinked" &&
+        (segments[0] !== "products" || value !== "true")) ||
+      (key === "lang" && !["he", "en", "ru"].includes(value))
     )
       return problem(400, "פרמטר חיפוש לא תקין");
   }

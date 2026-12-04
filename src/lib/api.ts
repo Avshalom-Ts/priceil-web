@@ -176,7 +176,15 @@ export function getAdminTables(signal?: AbortSignal): Promise<AdminTable[]> {
 }
 export function getAdminRows(
   table: AdminDatabaseTableName,
-  query: { q: string; page: number; limit: AdminPageSize; sort?: AdminSort },
+  query: {
+    q: string;
+    page: number;
+    limit: AdminPageSize;
+    sort?: AdminSort;
+    canonicalCategoryId?: string;
+    unlinked?: boolean;
+    lang?: "he" | "en" | "ru";
+  },
   signal?: AbortSignal,
 ): Promise<AdminRowsResult> {
   const params = new URLSearchParams({
@@ -185,6 +193,10 @@ export function getAdminRows(
     limit: String(query.limit),
   });
   if (query.sort) params.set("sort", query.sort);
+  if (query.canonicalCategoryId)
+    params.set("canonicalCategoryId", query.canonicalCategoryId);
+  if (query.unlinked) params.set("unlinked", "true");
+  if (query.lang) params.set("lang", query.lang);
   return adminFetch(
     `/${table}?${params}`,
     (value): value is AdminRowsResult =>
@@ -255,6 +267,428 @@ export function deleteAdminRow(
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ revision }),
+    },
+  );
+}
+
+export interface CatalogCategory {
+  id: string;
+  labels: { he: string; en: string; ru: string };
+  updatedAt: string;
+  revision: string;
+}
+
+export interface CatalogCategoryMutation {
+  item: Omit<CatalogCategory, "revision"> & { revision?: string };
+  revision: string;
+}
+
+export interface CanonicalProduct {
+  id: string;
+  names: { he: string; en: string; ru: string };
+  categoryId: string | null;
+  categoryLabel?: string | null;
+  version: number;
+  updatedAt?: string;
+}
+
+export interface CatalogMutationResult {
+  summary: {
+    requested: number;
+    updated?: number;
+    unchanged?: number;
+    failed?: number;
+    linked?: number;
+  };
+  results: Array<{
+    canonicalProductId?: string;
+    itemCode?: string;
+    status: string;
+    message?: string;
+  }>;
+}
+
+export interface CanonicalLinksResult {
+  items: AdminRow[];
+  total: number;
+  page: number;
+  limit: number;
+  version?: number;
+}
+
+function isStringRecord(
+  value: unknown,
+  keys: readonly string[],
+): value is Record<(typeof keys)[number], string> {
+  return (
+    isRecord(value) &&
+    keys.every((key) => typeof value[key] === "string")
+  );
+}
+
+function isCatalogCategory(value: unknown): value is CatalogCategory {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isStringRecord(value.labels, ["he", "en", "ru"]) &&
+    typeof value.updatedAt === "string" &&
+    typeof value.revision === "string" &&
+    /^[a-f0-9]{64}$/.test(value.revision)
+  );
+}
+
+function isCanonicalProduct(value: unknown): value is CanonicalProduct {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isStringRecord(value.names, ["he", "en", "ru"]) &&
+    (value.categoryId === null || typeof value.categoryId === "string") &&
+    (value.categoryLabel === undefined ||
+      value.categoryLabel === null ||
+      typeof value.categoryLabel === "string") &&
+    typeof value.version === "number" &&
+    Number.isSafeInteger(value.version) &&
+    value.version > 0 &&
+    (value.updatedAt === undefined || typeof value.updatedAt === "string")
+  );
+}
+
+async function catalogFetch<T>(
+  path: string,
+  decode: (value: unknown) => value is T,
+  init: RequestInit = {},
+): Promise<T> {
+  const response = await fetch(`/api/admin/catalog${path}`, {
+    ...init,
+    cache: "no-store",
+    credentials: "same-origin",
+  });
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new AdminApiError(
+      response.ok ? 502 : response.status,
+      "התקבלה תשובה לא תקינה מהשרת",
+    );
+  }
+  if (!response.ok) {
+    const message =
+      isRecord(body) && typeof body.message === "string"
+        ? body.message
+        : "הבקשה נכשלה";
+    const fieldErrors =
+      isRecord(body) && isRecord(body.fieldErrors)
+        ? Object.fromEntries(
+            Object.entries(body.fieldErrors).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === "string",
+            ),
+          )
+        : {};
+    throw new AdminApiError(response.status, message, fieldErrors);
+  }
+  if (!isRecord(body) || body.success !== true || !decode(body.data))
+    throw new AdminApiError(502, "מבנה הנתונים שהתקבל מהשרת אינו תקין");
+  return body.data;
+}
+
+function isCategoryList(
+  value: unknown,
+): value is { items: CatalogCategory[] } {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isCatalogCategory)
+  );
+}
+
+export function getCatalogCategories(
+  signal?: AbortSignal,
+): Promise<{ items: CatalogCategory[] }> {
+  return catalogFetch("/database/categories", isCategoryList, { signal });
+}
+
+export function createCatalogCategory(input: {
+  id: string;
+  labels: CatalogCategory["labels"];
+}): Promise<CatalogCategoryMutation> {
+  return catalogFetch(
+    "/database/categories",
+    (value): value is CatalogCategoryMutation =>
+      isRecord(value) &&
+      isRecord(value.item) &&
+      typeof value.item.id === "string" &&
+      isStringRecord(value.item.labels, ["he", "en", "ru"]) &&
+      typeof value.item.updatedAt === "string" &&
+      (value.item.revision === undefined ||
+        typeof value.item.revision === "string") &&
+      typeof value.revision === "string" &&
+      /^[a-f0-9]{64}$/.test(value.revision),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function updateCatalogCategory(
+  id: string,
+  revision: string,
+  labels: CatalogCategory["labels"],
+): Promise<CatalogCategoryMutation> {
+  return catalogFetch(
+    `/database/categories/${encodeURIComponent(id)}`,
+    (value): value is CatalogCategoryMutation =>
+      isRecord(value) &&
+      isRecord(value.item) &&
+      typeof value.item.id === "string" &&
+      isStringRecord(value.item.labels, ["he", "en", "ru"]) &&
+      typeof value.item.updatedAt === "string" &&
+      (value.item.revision === undefined ||
+        typeof value.item.revision === "string") &&
+      typeof value.revision === "string" &&
+      /^[a-f0-9]{64}$/.test(value.revision),
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision, labels }),
+    },
+  );
+}
+
+export function deleteCatalogCategory(
+  id: string,
+  revision: string,
+): Promise<{ deleted: true; id: string }> {
+  return catalogFetch(
+    `/database/categories/${encodeURIComponent(id)}`,
+    (value): value is { deleted: true; id: string } =>
+      isRecord(value) && value.deleted === true && typeof value.id === "string",
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision }),
+    },
+  );
+}
+
+function isCanonicalList(
+  value: unknown,
+): value is {
+  items: CanonicalProduct[];
+  total: number;
+  page: number;
+  limit: number;
+} {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isCanonicalProduct) &&
+    ["total", "page", "limit"].every(
+      (key) =>
+        typeof value[key] === "number" &&
+        Number.isSafeInteger(value[key]) &&
+        value[key] >= 0,
+    )
+  );
+}
+
+export function getCanonicalProducts(
+  query: { q: string; page: number; limit: number; categoryId?: string },
+  signal?: AbortSignal,
+): Promise<{
+  items: CanonicalProduct[];
+  total: number;
+  page: number;
+  limit: number;
+}> {
+  const params = new URLSearchParams({
+    q: query.q,
+    page: String(query.page),
+    limit: String(query.limit),
+  });
+  if (query.categoryId) params.set("categoryId", query.categoryId);
+  return catalogFetch(`/canonical-products?${params}`, isCanonicalList, {
+    signal,
+  });
+}
+
+export function getCanonicalProduct(
+  id: string,
+  signal?: AbortSignal,
+): Promise<CanonicalProduct> {
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}`,
+    isCanonicalProduct,
+    { signal },
+  );
+}
+
+export function createCanonicalProduct(input: {
+  names: CanonicalProduct["names"];
+  categoryId: string | null;
+}): Promise<CanonicalProduct> {
+  return catalogFetch("/canonical-products", isCanonicalProduct, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateCanonicalProduct(
+  id: string,
+  version: number,
+  input: {
+    names: CanonicalProduct["names"];
+    categoryId: string | null;
+  },
+): Promise<CanonicalProduct> {
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}`,
+    isCanonicalProduct,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...input, version }),
+    },
+  );
+}
+
+export function deleteCanonicalProduct(
+  id: string,
+  version: number,
+): Promise<{ deleted: true; id: string }> {
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}`,
+    (value): value is { deleted: true; id: string } =>
+      isRecord(value) && value.deleted === true && typeof value.id === "string",
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    },
+  );
+}
+
+function isMutationResult(value: unknown): value is CatalogMutationResult {
+  return (
+    isRecord(value) &&
+    isRecord(value.summary) &&
+    typeof value.summary.requested === "number" &&
+    Array.isArray(value.results) &&
+    value.results.every(
+      (result) =>
+        isRecord(result) &&
+        typeof result.status === "string" &&
+        (result.itemCode === undefined ||
+          typeof result.itemCode === "string") &&
+        (result.canonicalProductId === undefined ||
+          typeof result.canonicalProductId === "string") &&
+        (result.message === undefined || typeof result.message === "string"),
+    )
+  );
+}
+
+export function assignCanonicalProductsToCategory(
+  categoryId: string,
+  products: Array<{ canonicalProductId: string; version: number }>,
+): Promise<CatalogMutationResult> {
+  return catalogFetch(
+    "/database/products/category-assignments",
+    isMutationResult,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ categoryId, products }),
+    },
+  );
+}
+
+function isCanonicalLinksResult(
+  value: unknown,
+): value is CanonicalLinksResult {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.items) &&
+    value.items.every(isRow) &&
+    ["total", "page", "limit"].every(
+      (key) =>
+        typeof value[key] === "number" &&
+        Number.isSafeInteger(value[key]) &&
+        value[key] >= 0,
+    ) &&
+    (value.version === undefined ||
+      (typeof value.version === "number" &&
+        Number.isSafeInteger(value.version) &&
+        value.version > 0))
+  );
+}
+
+export function getCanonicalProductLinks(
+  id: string,
+  query: { page: number; limit: number },
+  signal?: AbortSignal,
+): Promise<CanonicalLinksResult> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    limit: String(query.limit),
+  });
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}/links?${params}`,
+    isCanonicalLinksResult,
+    { signal },
+  );
+}
+
+export function linkImportedProducts(
+  id: string,
+  version: number,
+  products: Array<{ itemCode: string; revision: string }>,
+): Promise<{ version: number; results: CatalogMutationResult["results"] }> {
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}/links`,
+    (value): value is {
+      version: number;
+      results: CatalogMutationResult["results"];
+    } =>
+      isRecord(value) &&
+      typeof value.version === "number" &&
+      Number.isSafeInteger(value.version) &&
+      Array.isArray(value.results) &&
+      value.results.every(
+        (result) =>
+          isRecord(result) &&
+          typeof result.status === "string" &&
+          (result.itemCode === undefined ||
+            typeof result.itemCode === "string") &&
+          (result.message === undefined || typeof result.message === "string"),
+      ),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version, products }),
+    },
+  );
+}
+
+export function unlinkImportedProduct(
+  id: string,
+  itemCode: string,
+  version: number,
+  revision: string,
+): Promise<{ version: number }> {
+  return catalogFetch(
+    `/canonical-products/${encodeURIComponent(id)}/links/${encodeURIComponent(itemCode)}`,
+    (value): value is { version: number } =>
+      isRecord(value) &&
+      typeof value.version === "number" &&
+      Number.isSafeInteger(value.version),
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version, revision }),
     },
   );
 }
