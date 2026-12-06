@@ -1,116 +1,103 @@
-# Admin Database Management — Web Plan
+# Canonical Product Draft List — Plan
 
-Status: implemented in priceil-web. Deployment to the hosting server and live Proxmox/Supabase browser verification remain pending. No live databases were modified.
-Companion and authoritative backend contract: `../priceil-api/NEXT_PLAN.md`.
+Status: planning only. No database queries, generated product files, or
+canonical-catalog writes have been performed.
 
-## Goal and scope
+## Goal
 
-Add `/admin/database` to the existing admin area so admins can browse, search, edit/update, and delete existing catalog records. Creating rows, bulk actions, schema editing, and arbitrary SQL are outside the initial scope.
+Create a reviewable draft of canonical product candidates from one or two
+stores, avoiding manual entry for every imported product. Use the configured
+read-only PostgreSQL MCP connection to compare store catalog coverage, choose
+the best source store (and optionally a second comparison store), and export
+source names with enough identity and provenance for efficient human review.
 
-The initial dropdown will contain `chains`, `stores`, `products`, `product_groups`, and `prices`, provided by the API allowlist. This list reflects the current API entities; verify the deployed schema before implementing. Identity, admin roles, API keys, usage, audit/system tables remain in their dedicated workflows. Additional tables require an explicit backend field policy.
+The assumption that stores carry the same products is a hypothesis to measure,
+not a rule for merging products. The draft is not an import: do not create
+canonical products, categories, links, or translations automatically.
 
-The editor changes **row content only**. The table selector chooses existing tables; column metadata describes how to display existing fields and edit permitted values. Admins cannot change table definitions, column names/types, constraints, or indexes through this page.
+## Scope and safety
 
-## Existing project integration
+- Use PostgreSQL MCP for read-only `SELECT` queries only. Do not execute SQL
+  mutations, API mutations, or UI actions that change data.
+- First inspect the connected database/schema and actual store/product
+  relationships. Do not guess table names or columns from frontend docs.
+- Do not read or expose credentials from local environment files or include
+  connection details in the draft.
+- Preserve source names as-is. Do not translate names, assign categories, or
+  merge products solely because their names look similar.
+- Keep imported records unchanged. All matching, cleanup, and canonical
+  product decisions remain subject to user review.
 
-- New page: `src/app/(site)/admin/database/page.tsx`, under the existing protected admin layout.
-- Reuse `requireAdminPage()` and `requireAdminApi()` from `src/lib/admin-auth.ts`. Existing Supabase auth/admin membership supersedes the older AGENTS.md description of a phase without auth; do not build a second auth system.
-- Add a database-management link/card in the existing admin navigation/dashboard.
-- Keep browser API helpers and strict shared response types in `src/lib/api.ts`; use plain fetch and existing UI primitives. Add table/dialog primitives only as needed; avoid a new data-fetching or form framework.
-- Current catalog fetches use `/backend-api`, forwarded through a public Next catch-all that attaches a shared app API key. Add dedicated authenticated admin forwarding routes instead of reusing that public proxy.
+## Workflow
 
-## Page layout and behavior
+1. **Verify the data source and schema.** Confirm the active database and
+   inspect relevant schema metadata. Identify the store table, imported
+   product table, store relationship, active-store indicator if any, stable
+   product identity (barcode/item code), and source-name fields. Confirm the
+   connected role is read-only before retrieving catalog data.
+2. **Rank stores.** Query all stores and compare raw rows with distinct
+   eligible product identities that have usable names. Report store ID/name,
+   active status if available, row count, distinct identities, missing
+   identity/name counts, and likely duplicates where supported by the schema.
+   Rank by distinct eligible identities, not raw row volume.
+3. **Choose source store(s).** Recommend the store with the largest eligible
+   catalog as the primary source. Compare it with the next-best store and
+   report overlap plus additional unique identities. Include a second store
+   only when it adds useful coverage or a meaningful name comparison, and
+   explain the choice before fetching the full list.
+4. **Fetch candidate names.** Read all eligible products from the selected
+   store(s), using bounded or paginated reads where appropriate. Preserve
+   source identity and store provenance. Match across stores only using an
+   identity verified from the schema; retain differing source names and
+   unmatched items as review cases instead of silently choosing or merging.
+5. **Create the review file.** Proposed path:
+   `docs/canonical-products/canonical-products-draft.csv`. Include source item identity,
+   source store ID/name, original product name, optional comparison-store
+   name, review decision, and reviewer notes. Keep source fields unmodified,
+   use UTF-8 so Hebrew is readable, and flag missing identifiers/names rather
+   than silently dropping traceable rows. Confirm whether to commit the
+   generated data file or keep it local before exporting.
+6. **Stop for review.** The user reviews, corrects, deduplicates, and decides
+   which rows become canonical products. Do not invent translations or
+   categories. After explicit approval, prefer the existing canonical-product
+   admin UI/API. Use pgAdmin only as an explicitly approved operator workflow
+   after verifying required fields, constraints, and audit expectations; the
+   read-only MCP account must never be used for writes.
 
-Top toolbar, in RTL order:
+## Decisions and constraints
 
-1. Table dropdown containing allowed tables, defaulting to `products` if available, otherwise the first allowed table.
-2. Search input scoped to the selected table, with an accessible label and hint listing searchable fields. Debounce about 300 ms; Enter searches immediately.
-3. Page-size dropdown with exactly **25, 50, 75, 100**, default **25**.
+- Treat a product identity as store-specific unless the schema provides a
+  reliable cross-store identifier. A matching barcode is evidence for review,
+  not automatic proof that two records are the same canonical product.
+- Preserve differing names for matched identities and flag them for review.
+- Keep traceable records with missing names or identifiers visible as
+  exceptions; do not silently omit them from counts or the draft.
+- Do not build a bulk-import workflow in this phase. The deliverable is a
+  reviewable file for manual correction and subsequent entry through an
+  approved workflow.
 
-Below the toolbar:
+## Acceptance criteria
 
-- Table with every persisted scalar column returned in API metadata, including read-only IDs, relationship keys, source timestamps, and derived values. Relation collections are not database columns and are not expanded into nested tables.
-- Horizontal scrolling for wide schemas, readable long text, sticky headers where practical, total results, page indicator, and Previous/Next controls.
-- Format null distinctly from empty string, show false/zero correctly, preserve decimal strings, and keep barcodes/IDs readable in RTL with local LTR styling where needed.
-- Clicking a row fetches its fresh detail and revision and opens the edit modal. Provide a keyboard-accessible Edit action and meaningful table headers.
-- Loading, empty table, no search matches, request failure with Retry, 401/403, and rate-limit feedback. Clear or mark old results while a different table loads; never show old rows under new headers.
-- Changing table resets query and page to 1; changing query or page size resets page to 1. Preserve page size across table changes. Cancel obsolete requests or ignore stale responses so earlier searches cannot replace newer results.
-- Optionally mirror table/query/page/limit in URL search parameters for refresh/back navigation; validate restored values. Keep this simple and do not add a global state library.
-
-## Edit modal
-
-- Header: selected table and primary-key value.
-- Render editable fields according to metadata: text/textarea, integer/decimal inputs, boolean controls, and explicit null toggles for nullable fields. Do not turn every blank into null.
-- Render non-editable fields as clearly labeled reference information with the reason: primary key, relationship key, derived identity, source timestamp, or server-managed value.
-- Use the backend field policy, not a duplicated frontend guess. The initial policy allows descriptive/business fields while locking IDs, foreign keys, normalized identities, and source/server timestamps.
-- For products, editing `itemName` also updates derived normalized name and group association on the server; show refreshed values after Save. For product groups, `name` changes the display label only; explain that membership stays tied to normalized identity.
-- Footer: **Save** and **Cancel**, plus a distinct destructive **Delete** action when permitted.
-- Save sends only changed editable keys plus the detail revision. Disable Save when unchanged, invalid, or pending. Show field-specific validation and preserve edits on failure.
-- Cancel closes without a request. Closing via Escape/backdrop uses the same unsaved-change handling; restore focus to the row/action.
-- During mutations, prevent duplicate submissions and keep pending status accessible. Successful Save closes the modal, announces success, and refetches the active result page so search membership and total counts stay correct.
-- A stale revision (409) preserves the draft and offers to reload the current record for review; never automatically overwrite it. A deleted row (404) offers to close and refresh.
-- Focus trap, keyboard operation, accessible labels/error messages, scrollable content for large rows, and responsive layout in light/dark modes. Keep root Hebrew/RTL attributes.
-
-## Delete interaction
-
-- Delete opens a separate confirmation identifying the table and record ID; Cancel makes no request.
-- Confirm sends the current revision; success closes dialogs and refreshes results, returning to the preceding valid page if the last row on a page was removed.
-- Show backend dependency conflicts without losing modal context. No cascading deletes or automatic unlinking.
-- Show concise guidance that future imports may overwrite manual edits or recreate deleted imported records. Permanent overrides are outside scope.
-
-## API integration and authentication
-
-Dedicated Next routes:
-
-| Method | Web route | NestJS destination |
-| --- | --- | --- |
-| GET | `/api/admin/database/tables` | `/admin/database/tables` |
-| GET | `/api/admin/database/[table]` | `/admin/database/:table` |
-| GET | `/api/admin/database/[table]/[id]` | `/admin/database/:table/:id` |
-| PATCH | `/api/admin/database/[table]/[id]` | `/admin/database/:table/:id` |
-| DELETE | `/api/admin/database/[table]/[id]` | `/admin/database/:table/:id` |
-
-- Every Next handler verifies the existing session and current admin membership; mutations enforce same-origin/CSRF protection. Both current admin roles have catalog permissions in the proposed policy.
-- Forward the session access token server-side as Bearer authorization. NestJS must independently validate identity and current admin membership. Never authorize using the shared public app API key or client role fields.
-- Use a server-only API target configuration that points to NestJS directly, avoiding rewrite loops. Forward only supported query/body parameters and approved headers; use no-store and bounded upstream timeouts, preserve safe backend status/error details, and handle unreachable API errors.
-- Keep secrets/service-role keys out of public environment variables and browser bundles. Do not add PATCH/DELETE to the generic public proxy merely to support this screen.
-- Helpers in `src/lib/api.ts`: load table metadata, list rows, get row detail, update row, delete row. Use explicit admin URLs without changing existing public helper behavior.
-- Model dynamic cells with constrained scalar unions and `unknown` validation, never `any`. Decode the standard backend envelope and structured validation/conflict errors.
-- List contract: `q`, `page`, `limit`; response `{ items, total, page, limit, totalPages }` inside `data`. Metadata includes column types, database names, editability/reasons, constraints, and search fields. Detail returns `{ item, revision, references }`; PATCH sends `{ changes, revision }`; DELETE sends `{ revision }`.
-- Decimal values remain strings for exact editing. Respect metadata nullability and distinguish null, empty text, false, and zero.
+- Queries use verified schema and only `SELECT`; no database or catalog writes
+  occur during discovery or draft generation.
+- The store comparison measures distinct eligible product identities and
+  explains missing/duplicate records rather than mistaking row volume for
+  catalog coverage.
+- The recommended primary and optional comparison store are justified by
+  coverage, overlap, and additional unique identities.
+- The draft preserves source names and traceable identifiers, handles
+  comparison differences explicitly, and is easy to review/edit with Hebrew
+  text intact.
+- No canonical product, category, or imported-product link is created before
+  the reviewed draft and write path are explicitly approved.
 
 ## Implementation sequence
 
-1. Finalize the API metadata/field policy and confirm the deployed table inventory together with the backend plan.
-2. Implement/test NestJS admin authorization and endpoints before connecting live mutations.
-3. Add protected Next forwarding routes and typed helpers in `src/lib/api.ts`.
-4. Add `/admin/database`, toolbar, metadata-driven full-column table, pagination, and state/error handling.
-5. Add fresh-detail edit modal, typed/null-aware fields, reference information, Save/Cancel, and revision-conflict handling.
-6. Add Delete confirmation and dependency/conflict feedback; add navigation entry and importer guidance.
-7. Verify the full workflow against a seeded non-production database; run `pnpm test:admin`, TypeScript checks, `pnpm lint`, and `pnpm build`.
-
-## Acceptance checks
-
-- Signed-out/non-admin users cannot open the page or call forwarding routes; direct NestJS calls enforce the same protection. Existing admin pages keep working.
-- Every allowed table appears; selecting one displays all its persisted scalar columns. Sensitive/system tables do not leak into the selector.
-- Search works within the selected table; 25/50/75/100 selection, pagination, totals, empty states, Retry, and stale-request cancellation work.
-- Each row opens a modal with fresh values, editable controls, read-only reference information, Save, Cancel, and Delete where allowed.
-- Cancel and discarded drafts make no mutation; valid Save persists and refreshes results. Null/empty/decimal/boolean/string-ID values round-trip correctly.
-- Invalid/read-only writes fail server-side even if UI controls are bypassed. Concurrent changes preserve drafts and require review.
-- Delete confirmation removes exactly one eligible row; dependent rows are blocked with useful guidance; pagination remains valid.
-- Keyboard navigation, focus restoration, narrow screens, wide tables, Hebrew RTL, and both themes are usable.
-- Successful mutations produce backend audit entries; the UI does not substitute a best-effort audit request for transactional backend logging.
-
-## Planning assumptions
-
-Phase one covers catalog records only and permits both existing admin roles to edit/delete. Record creation, foreign-key reassignment, bulk actions, persistent importer overrides, and generic management of security/account tables are deferred. The implementation follows these boundaries.
-
-## Implementation and verification
-
-- Added `/admin/database` under the existing protected layout and an admin-menu entry. The toolbar, all-column table, pagination, modal, read-only references, null-aware inputs, Save/Cancel, delete/discard confirmations, conflict review, refresh, and focus handling are implemented.
-- Added dedicated authenticated forwarding routes and typed/decoded fetch helpers. Requests use the verified user's session token, reject cross-origin mutations, never attach the paid app key, enforce path/query/payload boundaries, and use no-store and an upstream timeout.
-- Connection target is the API on the local-network Proxmox server, via server-only `ADMIN_API_TARGET` or existing API target settings. There is no localhost admin fallback. See `docs/ADMIN_DATABASE.md` for reverse-proxy origin settings and deployment checks.
-- `pnpm test:admin`: 14 tests passed, covering scalar fidelity, drafts/rebase, authorization failures, verified token forwarding, CSRF, body limits, path/query validation, conflicts, and safe upstream failures.
-- TypeScript and focused ESLint checks passed. Full repository lint reports an existing cookie-banner error and admin-users warning outside this feature.
-- An offline Webpack production build passed using a temporary Google-font response fixture; the normal network-enabled build was declined, and no font configuration was changed in the repository.
-- Live browser/UI and Proxmox integration checks were not run: this checkout has no configured web session or running frontend. Tests did not contact Supabase or mutate any real database.
+1. Inspect the active read-only database connection and relevant schema using
+   PostgreSQL MCP tools.
+2. Run store/product coverage queries and report the ranking and recommended
+   source store(s).
+3. After the user confirms the source selection and output-file handling,
+   export the CSV and verify row counts, encoding, and representative names.
+4. Deliver the draft and stop for review. Do not populate canonical products
+   until the user approves the reviewed list and the write approach.

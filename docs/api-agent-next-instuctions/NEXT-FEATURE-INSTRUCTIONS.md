@@ -286,4 +286,4 @@ The page will have two section dividing the page in the right side will be a sea
 
 ##### Page 2 - Canonical Products VS products ( Imported ) (Canonical Products named by me)
 
-This page will have similar behavior like page 1 but between "Canonical Products" and "products" imported data.
+This page will have similar behavior like page 1 but between "Canonical Products" and "products" imported data
